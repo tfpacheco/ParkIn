@@ -243,20 +243,6 @@ fun PaymentScreen(navController: NavController) {
 
                         Spacer(Modifier.height(20.dp))
 
-                        Button(
-                            onClick = {
-                                navController.popBackStack()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = primary
-                            )
-                        ) {
-                            Text("Voltar")
-                        }
                     }
                 }
 
@@ -357,7 +343,7 @@ fun PaymentScreen(navController: NavController) {
                                         errorMessage = null
 
                                         try {
-                                            // Simulação do pagamento.
+
                                             delay(1200)
 
                                             val resultado = criarCartao(
@@ -374,13 +360,17 @@ fun PaymentScreen(navController: NavController) {
 
                                             resultado.fold(
                                                 onSuccess = {
-                                                    showSuccessDialog = true
+                                                    navController.previousBackStackEntry
+                                                        ?.savedStateHandle
+                                                        ?.set("card_created", true)
+
+
+                                                    navController.popBackStack()
                                                 },
                                                 onFailure = { erro ->
                                                     errorMessage =
                                                         "Erro ao criar ou renovar cartão: " +
-                                                                (erro.message
-                                                                    ?: "Erro desconhecido.")
+                                                                (erro.message ?: "Erro desconhecido.")
 
                                                     Toast.makeText(
                                                         context,

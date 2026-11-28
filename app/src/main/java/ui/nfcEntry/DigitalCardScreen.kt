@@ -1,6 +1,10 @@
-
 package com.parkin.app.ui.nfcEntry
 
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,8 +23,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -29,7 +36,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.parkin.app.data.supabase
-import com.parkin.app.ui.UserProfile
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +46,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// Cores do BottomSheet: permanecem iguais nos dois temas.
 private val SheetBlack = Color(0xFF151922)
 private val SheetCard = Color(0xFF222936)
 private val SheetBorder = Color(0xFF343D4C)
@@ -108,25 +115,14 @@ class CardViewModel : androidx.lifecycle.ViewModel() {
                     return@launch
                 }
 
-                val users = supabase
-                    .from("users")
-                    .select {
-                        filter {
-                            eq("id", user.id)
-                        }
-                    }
-                    .decodeList<UserProfile>()
+                val metadata = user.userMetadata
+                val firstName = metadata?.get("first_name")?.jsonPrimitive?.contentOrNull
+                val lastName = metadata?.get("last_name")?.jsonPrimitive?.contentOrNull
 
-                val profile = users.firstOrNull()
+                val userName = listOfNotNull(firstName, lastName)
+                    .joinToString(" ")
+                    .ifBlank { "Utilizador" }
 
-                val userName = listOfNotNull(
-                    profile?.firstName,
-                    profile?.lastName
-                ).joinToString(" ").ifBlank {
-                    "Utilizador"
-                }
-
-                // Procurar o cartão, mesmo que a subscrição tenha expirado.
                 val cards = supabase
                     .from("cartoes")
                     .select {
@@ -148,7 +144,7 @@ class CardViewModel : androidx.lifecycle.ViewModel() {
                     .select {
                         filter {
                             eq("user_id", user.id)
-                            eq("estado", "ativo")
+                            eq("estado", "ativa")
                         }
                     }
                     .decodeList<UserSubscription>()
@@ -227,7 +223,7 @@ fun CardScreen(
             CardState.Loading -> {
                 CircularProgressIndicator(
                     modifier = Modifier.align(Alignment.Center),
-                    color = colors.primary
+                    color = ParkInBlue
                 )
             }
 
@@ -304,6 +300,7 @@ fun CardScreen(
     }
 }
 
+// Estado vazio
 @Composable
 private fun EmptyCardState(
     title: String,
@@ -321,12 +318,14 @@ private fun EmptyCardState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.primaryContainer,
-            modifier = Modifier.size(112.dp)
+        Box(
+            modifier = Modifier
+                .size(112.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(ParkInBlue.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides ParkInBlue) {
                 icon()
             }
         }
@@ -337,7 +336,8 @@ private fun EmptyCardState(
             text = title,
             color = colors.onBackground,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(12.dp))
@@ -345,7 +345,8 @@ private fun EmptyCardState(
         Text(
             text = description,
             color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
         )
 
         Spacer(Modifier.height(28.dp))
@@ -357,7 +358,7 @@ private fun EmptyCardState(
                 .height(54.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = colors.primary
+                containerColor = ParkInBlue
             )
         ) {
             Text(
@@ -369,6 +370,9 @@ private fun EmptyCardState(
 }
 
 // Cartão digital
+
+
+
 @Composable
 private fun ParkInCardContent(
     userName: String,
@@ -377,180 +381,150 @@ private fun ParkInCardContent(
 ) {
     val colors = MaterialTheme.colorScheme
 
+    var isZoomed by remember {
+        mutableStateOf(false)
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isZoomed) 1.08f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = 250f
+        ),
+        label = "cardZoom"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 20.dp)
+            .padding(top = 55.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = "O meu cartão",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = colors.onBackground
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            text = "O teu acesso aos parques ParkIn",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant
-        )
-
-        Spacer(Modifier.height(30.dp))
-
-        Card(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 270.dp),
-            shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = colors.surfaceVariant
-            ),
-            border = BorderStroke(
-                1.dp,
-                colors.outline.copy(alpha = 0.45f)
-            ),
-            elevation = CardDefaults.cardElevation(
-                defaultElevation = 4.dp
-            )
+                .aspectRatio(1.65f)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .shadow(
+                    elevation = if (isZoomed) 24.dp else 8.dp,
+                    shape = RoundedCornerShape(26.dp)
+                )
+                .clip(RoundedCornerShape(26.dp))
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF2563EB),
+                            Color(0xFF1744B8),
+                            Color(0xFF102B5C)
+                        )
+                    )
+                )
+                .clickable {
+                    isZoomed = !isZoomed
+                }
+                .padding(22.dp)
         ) {
-            Column(
+            // Elemento decorativo
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
+                    .size(190.dp)
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 75.dp)
+                    .clip(RoundedCornerShape(100.dp))
+                    .background(Color.White.copy(alpha = 0.06f))
+            )
+
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
+                // Logótipo
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "ParkIn",
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-
-                        Text(
-                            text = "DIGITAL CARD",
-                            color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
+                    Text(
+                        text = "ParkIn",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
 
                     Icon(
-                        imageVector = Icons.Default.CreditCard,
-                        contentDescription = "Cartão ParkIn",
-                        tint = colors.primary,
-                        modifier = Modifier.size(38.dp)
+                        imageVector = Icons.Default.LocalParking,
+                        contentDescription = "ParkIn",
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp)
                     )
                 }
 
-                Spacer(Modifier.height(32.dp))
+                // Dados do cartão
+                Column {
+                    Text(
+                        text = userName,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
 
-                Text(
-                    text = "TITULAR DO CARTÃO",
-                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.labelSmall
-                )
+                    Spacer(Modifier.height(5.dp))
 
-                Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = cardNumber,
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
 
-                Text(
-                    text = userName,
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+                    Spacer(Modifier.height(12.dp))
 
-                Spacer(Modifier.height(22.dp))
-
-                Text(
-                    text = "PLANO",
-                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.labelSmall
-                )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    text = planName,
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(Modifier.height(22.dp))
-
-                HorizontalDivider(
-                    color = colors.outline.copy(alpha = 0.35f)
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                Text(
-                    text = "NÚMERO DO CARTÃO",
-                    color = colors.onSurfaceVariant.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.labelSmall
-                )
-
-                Spacer(Modifier.height(7.dp))
-
-                Text(
-                    text = cardNumber,
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(Modifier.height(20.dp))
-
-                Surface(
-                    color = colors.tertiaryContainer,
-                    shape = RoundedCornerShape(50.dp)
-                ) {
                     Row(
-                        modifier = Modifier.padding(
-                            horizontal = 13.dp,
-                            vertical = 7.dp
-                        ),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = colors.onTertiaryContainer,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Surface(
+                            color = Color(0xFF102B5C).copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(50.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = 12.dp,
+                                    vertical = 7.dp
+                                ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(Color(0xFF4ADE80))
+                                )
 
-                        Spacer(Modifier.width(7.dp))
+                                Spacer(Modifier.width(7.dp))
 
-                        Text(
-                            text = "SUBSCRIÇÃO ATIVA",
-                            color = colors.onTertiaryContainer,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                                Text(
+                                    text = "Ativo",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-
-        Spacer(Modifier.height(22.dp))
-
-        Text(
-            text = "Apresenta este cartão para identificar a tua conta ParkIn.",
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
     }
 }
+
 
 
 @OptIn(ExperimentalMaterial3Api::class)

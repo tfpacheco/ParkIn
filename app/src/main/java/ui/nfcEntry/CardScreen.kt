@@ -283,13 +283,6 @@ fun CardScreen(
                 }
 
                 Spacer(Modifier.height(20.dp))
-
-                Text(
-                    "A funcionalidade de comunicação NFC com os leitores será ativada numa próxima fase.",
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

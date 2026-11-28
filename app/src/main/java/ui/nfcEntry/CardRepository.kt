@@ -94,59 +94,64 @@ private suspend fun obterUtilizadorId(): String {
 }
 
 private suspend fun obterPlano(tipo: String): PlanoDb {
-    val nomePlano = when (tipo) {
-        "universal" -> "Parque Universal"
-        "especifico" -> "Parkin Parque"
-        else -> error("Tipo de cartão inválido.")
+
+    val nomePlano = when (tipo.trim().lowercase()) {
+        "universal" -> "Universal"
+        "especifico" -> "ParkIn Parque"
+        else -> throw Exception("Tipo de cartão inválido: $tipo")
     }
 
     val planos = supabase
         .from("planos")
-        .select()
+        .select {
+            filter {
+                eq("nome", nomePlano)
+            }
+        }
         .decodeList<PlanoDb>()
 
-    return planos.firstOrNull {
-        it.nome.trim().equals(nomePlano, ignoreCase = true)
-    } ?: error("O plano '$nomePlano' não foi encontrado.")
+    val plano = planos.firstOrNull()
+
+    if (plano == null) {
+        throw Exception(
+            "Não foi encontrado o plano '$nomePlano'. Verifica os dados da tabela planos e as permissões SELECT."
+        )
+    }
+
+    return plano
 }
 
-/**
- * Primeira compra:
- * - Cria o cartão.
- * - Cria a primeira subscrição.
- *
- * Renovação:
- * - Reutiliza o cartão existente.
- * - Mantém o mesmo número.
- * - Expira a subscrição anterior.
- * - Cria uma nova subscrição mensal.
- */
 suspend fun criarCartao(
     context: Context,
     tipo: String = "universal",
     parqueId: String? = null
 ): Result<CartaoDb> = runCatching {
 
-    require(tipo == "universal" || tipo == "especifico") {
+    val tipoNormalizado = tipo.trim().lowercase()
+
+    require(
+        tipoNormalizado == "universal" ||
+                tipoNormalizado == "especifico"
+    ) {
         "Tipo de cartão inválido."
     }
 
-    if (tipo == "especifico") {
+    if (tipoNormalizado == "especifico") {
         require(!parqueId.isNullOrBlank()) {
             "É necessário selecionar um parque."
         }
     }
 
     val userId = obterUtilizadorId()
-    val plano = obterPlano(tipo)
+    val plano = obterPlano(tipoNormalizado)
 
-    val parqueSelecionado = if (tipo == "especifico") {
+    val parqueSelecionado = if (tipoNormalizado == "especifico") {
         parqueId
     } else {
         null
     }
 
-    // Procurar qualquer cartão já associado ao utilizador.
+    // Procurar o cartão existente do utilizador
     val cartoesExistentes = supabase
         .from("cartoes")
         .select {
@@ -162,12 +167,12 @@ suspend fun criarCartao(
 
     if (cartaoExistente == null) {
 
-        // PRIMEIRA COMPRA: criar o cartão.
+        // Criar cartão apenas na primeira utilização
         val novoCartao = CartaoDb(
             userId = userId,
             numeroCartao = gerarToken(),
             estado = "ativo",
-            tipoCartao = tipo,
+            tipoCartao = tipoNormalizado,
             parqueId = parqueSelecionado
         )
 
@@ -180,36 +185,39 @@ suspend fun criarCartao(
 
     } else {
 
-        // RENOVAÇÃO: reutilizar o cartão existente.
-        require(cartaoExistente.estado == "ativo") {
-            "O cartão existente não está ativo. É necessário verificar o estado do cartão."
+        // Validar o cartão existente
+        val estadoCartao = cartaoExistente.estado
+            .trim()
+            .lowercase()
+
+        require(estadoCartao == "ativo") {
+            "Estado do cartão inválido: '${cartaoExistente.estado}'."
         }
 
         require(
-            cartaoExistente.tipoCartao == tipo &&
+            cartaoExistente.tipoCartao.trim().lowercase() == tipoNormalizado &&
                     cartaoExistente.parqueId == parqueSelecionado
         ) {
             "Este cartão já está associado a outro plano ou parque. Para o renovar, seleciona o mesmo plano e parque."
         }
 
+        // Reutilizar o mesmo cartão e o mesmo número
         cartao = cartaoExistente
     }
 
-    // Consultar as subscrições atualmente ativas.
+    // Procurar subscrições atualmente ativas
     val subscricoesAtivas = supabase
         .from("subscricoes")
         .select {
             filter {
                 eq("user_id", userId)
-                eq("estado", "ativo")
+                eq("estado", "ativa")
             }
         }
         .decodeList<SubscricaoDb>()
 
     val hoje = LocalDate.now()
 
-    // Se ainda existir uma subscrição válida, a próxima começa
-    // no dia seguinte ao seu fim. Caso contrário, começa hoje.
     val ultimaDataFim = subscricoesAtivas
         .mapNotNull {
             runCatching {
@@ -218,6 +226,7 @@ suspend fun criarCartao(
         }
         .maxOrNull()
 
+    // A renovação começa hoje ou no fim da subscrição atual
     val dataInicio = if (
         ultimaDataFim != null && ultimaDataFim.isAfter(hoje)
     ) {
@@ -228,26 +237,26 @@ suspend fun criarCartao(
 
     val dataFim = dataInicio.plusMonths(1)
 
-    // Marcar as subscrições anteriores como expiradas.
+    // Expirar as subscrições anteriores
     if (subscricoesAtivas.isNotEmpty()) {
         supabase
             .from("subscricoes")
             .update({
-                set("estado", "expirado")
+                set("estado", "expirada")
             }) {
                 filter {
                     eq("user_id", userId)
-                    eq("estado", "ativo")
+                    eq("estado", "ativa")
                 }
             }
     }
 
-    // Criar a nova subscrição.
+    // Criar a nova subscrição mensal
     val novaSubscricao = SubscricaoDb(
         userId = userId,
         planoId = plano.id,
         parqueId = parqueSelecionado,
-        estado = "ativo",
+        estado = "ativa",
         dataInicio = dataInicio.toString(),
         dataFim = dataFim.toString()
     )
@@ -256,7 +265,7 @@ suspend fun criarCartao(
         .from("subscricoes")
         .insert(novaSubscricao)
 
-    // Guardar o número do cartão no dispositivo.
+    // Guardar sempre o número do cartão reutilizado ou criado
     CartaoStore.guardar(
         context = context,
         token = cartao.numeroCartao
@@ -265,9 +274,6 @@ suspend fun criarCartao(
     cartao
 }
 
-/**
- * Procura o cartão existente do utilizador.
- */
 suspend fun buscarCartaoAtivo(
     context: Context
 ): CartaoDb? {
