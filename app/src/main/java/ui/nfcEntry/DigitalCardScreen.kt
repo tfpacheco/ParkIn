@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCard
 import androidx.compose.material.icons.filled.CardMembership
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.LocalParking
@@ -53,7 +54,6 @@ private val SheetWhite = Color.White
 private val SheetMuted = Color(0xFFADB5C4)
 private val ParkInBlue = Color(0xFF2563EB)
 
-// Modelos
 @Serializable
 data class AccessCard(
     @SerialName("numero_cartao")
@@ -116,12 +116,29 @@ class CardViewModel : androidx.lifecycle.ViewModel() {
                 }
 
                 val metadata = user.userMetadata
-                val firstName = metadata?.get("first_name")?.jsonPrimitive?.contentOrNull
-                val lastName = metadata?.get("last_name")?.jsonPrimitive?.contentOrNull
 
-                val userName = listOfNotNull(firstName, lastName)
+                fun obterDado(vararg chaves: String): String {
+                    return chaves.firstNotNullOfOrNull { chave ->
+                        metadata?.get(chave)
+                            ?.jsonPrimitive
+                            ?.contentOrNull
+                            ?.trim()
+                            ?.takeIf { it.isNotBlank() && it != "null" }
+                    } ?: ""
+                }
+
+                val firstName = obterDado("first_name", "given_name")
+                val lastName = obterDado("last_name", "family_name")
+
+                val userName = listOf(firstName, lastName)
+                    .filter { it.isNotBlank() }
                     .joinToString(" ")
-                    .ifBlank { "Utilizador" }
+                    .ifBlank {
+                        obterDado("full_name", "name", "display_name")
+                    }
+                    .ifBlank {
+                        "Utilizador"
+                    }
 
                 val cards = supabase
                     .from("cartoes")
@@ -234,9 +251,10 @@ fun CardScreen(
                     buttonText = "Iniciar sessão",
                     icon = {
                         Icon(
-                            Icons.Default.CardMembership,
+                            Icons.Default.AddCard,
                             contentDescription = null,
-                            modifier = Modifier.size(58.dp),
+                            modifier = Modifier.size(128.dp),
+
                         )
                     },
                     onClick = onNavigateToLogin
@@ -245,12 +263,12 @@ fun CardScreen(
 
             CardState.NoCard -> {
                 EmptyCardState(
-                    title = "O teu cartão ParkIn",
-                    description = "Ainda não tens uma subscrição ativa. Cria o teu cartão ou renova a subscrição para continuares a utilizar os parques ParkIn.",
+                    title = "Cria o teu cartão ParkIn",
+                    description = "",
                     buttonText = "Criar / Renovar cartão",
                     icon = {
                         Icon(
-                            Icons.Default.CardMembership,
+                            Icons.Default.AddCard,
                             contentDescription = null,
                             modifier = Modifier.size(58.dp),
                         )
@@ -300,7 +318,7 @@ fun CardScreen(
     }
 }
 
-// Estado vazio
+
 @Composable
 private fun EmptyCardState(
     title: String,
@@ -314,23 +332,25 @@ private fun EmptyCardState(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = 28.dp)
+            .padding(top = 70.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+
         Box(
             modifier = Modifier
-                .size(112.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(ParkInBlue.copy(alpha = 0.12f)),
+                .size(88.dp),
             contentAlignment = Alignment.Center
         ) {
-            CompositionLocalProvider(LocalContentColor provides ParkInBlue) {
+            CompositionLocalProvider(
+                LocalContentColor provides ParkInBlue
+            ) {
                 icon()
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(32.dp))
 
         Text(
             text = title,
@@ -340,16 +360,19 @@ private fun EmptyCardState(
             textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = description,
-            color = colors.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
-        )
+        if (description.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
 
-        Spacer(Modifier.height(28.dp))
+            Text(
+                text = description,
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(32.dp))
 
         Button(
             onClick = onClick,
@@ -368,9 +391,6 @@ private fun EmptyCardState(
         }
     }
 }
-
-// Cartão digital
-
 
 
 @Composable

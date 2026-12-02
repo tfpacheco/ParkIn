@@ -1,3 +1,4 @@
+
 package com.parkin.app.ui.mainPageResorces
 
 import android.content.Context
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
@@ -51,12 +51,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.navigation.NavController
 import com.parkin.app.data.supabase
 import com.parkin.app.ui.theme.JakartaSans
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.functions.functions
 import kotlinx.coroutines.launch
-import androidx.core.content.edit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,22 +77,30 @@ fun ProfileScreen(
     var mensagem by remember { mutableStateOf("") }
 
     val utilizador = supabase.auth.currentUserOrNull()
-
     val email = utilizador?.email ?: "Sem email"
 
-    val first_name = utilizador?.userMetadata
-        ?.get("first_name")
-        ?.toString()
-        ?.replace("\"", "")
-        ?: ""
+    // Obtém o nome a partir dos metadados do Supabase.
+    // O Google pode utilizar name, full_name, given_name e family_name.
+    val metadata = utilizador?.userMetadata
 
-    val last_name = utilizador?.userMetadata
-        ?.get("last_name")
-        ?.toString()
-        ?.replace("\"", "")
-        ?: ""
+    fun obterDado(vararg chaves: String): String {
+        return chaves.firstNotNullOfOrNull { chave ->
+            metadata?.get(chave)
+                ?.toString()
+                ?.trim('"')
+                ?.takeIf { it.isNotBlank() && it != "null" }
+        } ?: ""
+    }
 
-    val nomeDoUtilizador = "$first_name $last_name".trim()
+    val firstName = obterDado("first_name", "given_name")
+    val lastName = obterDado("last_name", "family_name")
+
+    val nomeDoUtilizador = listOf(firstName, lastName)
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .ifBlank {
+            obterDado("full_name", "name", "display_name")
+        }
 
     Scaffold(
         topBar = {
@@ -114,11 +123,6 @@ fun ProfileScreen(
                     IconButton(
                         onClick = { navController.popBackStack() }
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = onPrimary
-                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -135,25 +139,20 @@ fun ProfileScreen(
             )
         }
     ) { innerPadding ->
-        Column(
 
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(20.dp),
+                .padding(20 .dp),
             horizontalAlignment = Alignment.Start
-
         ) {
-
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
-
                 Icon(
-
                     imageVector = Icons.Default.Person,
                     contentDescription = "Foto de perfil",
                     modifier = Modifier
@@ -162,22 +161,17 @@ fun ProfileScreen(
                         .background(Color(0xFFE9F0FA))
                         .padding(8.dp),
                     tint = Color(0xFF1D52BA)
-
                 )
 
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column {
-
-
                     Text(
                         text = nomeDoUtilizador.ifEmpty { "Utilizador" },
                         fontFamily = JakartaSans,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
-
-
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -213,63 +207,72 @@ fun ProfileScreen(
                     )
                     .padding(vertical = 6.dp)
             ) {
-                Row(
 
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
-
                 ) {
                     Row(
-
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
-
                     ) {
                         Icon(
-
                             imageVector = Icons.Default.DarkMode,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp)
-
                         )
 
                         Text(
-
                             text = "Modo escuro",
                             fontFamily = JakartaSans,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
-
                         )
                     }
 
-                    Switch(checked = isDarkTheme, onCheckedChange = onThemeChange)
+                    Switch(
+                        checked = isDarkTheme,
+                        onCheckedChange = onThemeChange
+                    )
                 }
 
-                ProfileMenuOption(icon = Icons.Default.DirectionsCar, title = "Os meus veículos",
+                ProfileMenuOption(
+                    icon = Icons.Default.DirectionsCar,
+                    title = "Os meus veículos",
                     onClick = {
                         navController.navigate("cars_list")
                     }
                 )
 
-                ProfileMenuOption(icon = Icons.Default.Notifications, title = "Notificações",
-                    onClick = { navController.navigate("notifications")}
+                ProfileMenuOption(
+                    icon = Icons.Default.Notifications,
+                    title = "Notificações",
+                    onClick = {
+                        navController.navigate("notifications")
+                    }
                 )
 
-                ProfileMenuOption(icon = Icons.Default.History, title = "Histórico",
-                    onClick = { navController.navigate("historical") }
+                ProfileMenuOption(
+                    icon = Icons.Default.History,
+                    title = "Histórico",
+                    onClick = {
+                        navController.navigate("historical")
+                    }
                 )
 
-                ProfileMenuOption(icon = Icons.AutoMirrored.Filled.ExitToApp,
+                ProfileMenuOption(
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
                     title = "Terminar sessão",
                     tint = Color(0xFFD32F2F),
                     textColor = Color(0xFFD32F2F),
-                    onClick = { if (!isLoading) mensagemDeLogout = true }
+                    onClick = {
+                        if (!isLoading) mensagemDeLogout = true
+                    }
                 )
 
                 ProfileMenuOption(
@@ -277,92 +280,49 @@ fun ProfileScreen(
                     title = "Eliminar conta",
                     tint = Color(0xFFD32F2F),
                     textColor = Color(0xFFD32F2F),
-                    onClick = { if (!isLoading) mensagemDeEliminarConta = true }
+                    onClick = {
+                        if (!isLoading) mensagemDeEliminarConta = true
+                    }
                 )
             }
 
             if (mensagem.isNotBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(text = mensagem, color = Color(0xFFD32F2F), fontSize = 13.sp)
+                Text(
+                    text = mensagem,
+                    color = Color(0xFFD32F2F),
+                    fontSize = 13.sp
+                )
             }
         }
     }
 
+
     if (mensagemDeLogout) {
-        AlertDialog(onDismissRequest = { if (!isLoading) mensagemDeLogout = false },
-            title = {
-                Text(text = "Terminar sessão", fontFamily = JakartaSans, fontWeight = FontWeight.Bold) },
-
-            text = { Text(text = "Tens a certeza de que queres terminar a sessão?", fontFamily = JakartaSans)
-            },
-            confirmButton = { TextButton(
-                enabled = !isLoading,
-                onClick = { scope.launch { isLoading = true
-                    mensagem = ""
-
-                    try {
-                        supabase.auth.signOut()
-
-                        val preferences = navController.context.getSharedPreferences(
-                            "preferences",
-                            Context.MODE_PRIVATE
-                        )
-
-                        preferences.edit { remove("está ativo")
-                            .remove("email_do_utilizador")
-                        }
-
-                        mensagemDeLogout = false
-
-                        navController.navigate("login") {
-                            popUpTo(0) {
-                                inclusive = true
-                            }
-                            launchSingleTop = true
-                        }
-                    } catch (e: Exception) {
-                        mensagem =
-                            "Não foi possível terminar sessão."
-                    } finally {
-                        isLoading = false
-                    }
-                }
-                }
-            ) {
-                Text(
-                    text = if (isLoading) "A sair..." else "Terminar sessão",
-                    color = Color(0xFFD32F2F)
-                )
-            }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { mensagemDeLogout = false },
-                    enabled = !isLoading
-                ) {
-                    Text("Cancelar")
-                }
-            }
-        )
-    }
-
-    if (mensagemDeEliminarConta) {
         AlertDialog(
             onDismissRequest = {
-                if (!isLoading) mensagemDeEliminarConta = false
+                if (!isLoading) mensagemDeLogout = false
             },
             title = {
-                Text(text = "Eliminar a conta", fontFamily = JakartaSans, fontWeight = FontWeight.Bold) },
+                Text(
+                    text = "Terminar sessão",
+                    fontFamily = JakartaSans,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Text(text = "Tens a certeza de que queres eliminar permanentemente a tua conta? Esta ação não pode ser revertida.", fontFamily = JakartaSans
+                Text(
+                    text = "Tens a certeza de que queres terminar a sessão?",
+                    fontFamily = JakartaSans
                 )
             },
             confirmButton = {
                 TextButton(
                     enabled = !isLoading,
                     onClick = {
-                        scope.launch {isLoading = true
+                        scope.launch {
+                            isLoading = true
                             mensagem = ""
 
                             try {
@@ -375,8 +335,91 @@ fun ProfileScreen(
                                     )
 
                                 preferences.edit {
+                                    remove("está ativo")
+                                    remove("email_do_utilizador")
+                                }
+
+                                mensagemDeLogout = false
+
+                                navController.navigate("login") {
+                                    popUpTo(0) {
+                                        inclusive = true
+                                    }
+                                    launchSingleTop = true
+                                }
+                            } catch (e: Exception) {
+                                mensagem = "Não foi possível terminar sessão."
+                            } finally {
+                                isLoading = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(
+                        text = if (isLoading) "A sair..." else "Terminar sessão",
+                        color = Color(0xFFD32F2F)
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        mensagemDeLogout = false
+                    },
+                    enabled = !isLoading
+                ) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    // Diálogo para eliminar conta
+    if (mensagemDeEliminarConta) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isLoading) mensagemDeEliminarConta = false
+            },
+            title = {
+                Text(
+                    text = "Eliminar a conta",
+                    fontFamily = JakartaSans,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Tens a certeza de que queres eliminar permanentemente a tua conta? Esta ação não pode ser revertida.",
+                    fontFamily = JakartaSans
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isLoading,
+                    onClick = {
+                        scope.launch {
+                            isLoading = true
+                            mensagem = ""
+
+                            try {
+                                // Chama a Edge Function que elimina
+                                // o utilizador no Supabase Auth.
+                                supabase.functions.invoke("delete-account")
+
+                                // Depois da eliminação, termina a sessão
+                                // local na aplicação.
+                                supabase.auth.signOut()
+
+                                val preferences =
+                                    navController.context.getSharedPreferences(
+                                        "preferences",
+                                        Context.MODE_PRIVATE
+                                    )
+
+                                preferences.edit {
+                                    remove("está ativo")
                                     remove("is_logged_in")
-                                        .remove("email_do_utilizador")
+                                    remove("email_do_utilizador")
                                 }
 
                                 mensagemDeEliminarConta = false
@@ -389,7 +432,7 @@ fun ProfileScreen(
                                 }
                             } catch (e: Exception) {
                                 mensagem =
-                                    "Não foi possível eliminar a conta. Tenta novamente."
+                                    "Não foi possível eliminar a conta. Verifica a ligação e tenta novamente."
                             } finally {
                                 isLoading = false
                             }
@@ -397,14 +440,16 @@ fun ProfileScreen(
                     }
                 ) {
                     Text(
-                        text = if (isLoading) "A eliminar" else "Eliminar conta",
+                        text = if (isLoading) "A eliminar..." else "Eliminar conta",
                         color = Color(0xFFD32F2F)
                     )
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { mensagemDeEliminarConta = false },
+                    onClick = {
+                        mensagemDeEliminarConta = false
+                    },
                     enabled = !isLoading
                 ) {
                     Text("Cancelar")
@@ -415,14 +460,18 @@ fun ProfileScreen(
 }
 
 @Composable
-fun ProfileMenuOption(icon: ImageVector,
-                      title: String,
-                      tint: Color = MaterialTheme.colorScheme.primary,
-                      textColor: Color = MaterialTheme.colorScheme.onSurface,
-                      onClick: () -> Unit
+fun ProfileMenuOption(
+    icon: ImageVector,
+    title: String,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    textColor: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -430,14 +479,27 @@ fun ProfileMenuOption(icon: ImageVector,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
             )
 
-            Text(text = title, fontFamily = JakartaSans, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = textColor
+            Text(
+                text = title,
+                fontFamily = JakartaSans,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = textColor
             )
         }
 
-        Icon(imageVector = Icons.Default.ChevronRight, contentDescription = null, tint = textColor.copy(alpha = 0.5f), modifier = Modifier.size(20.dp)
+        Icon(
+            imageVector = Icons.Default.ChevronRight,
+            contentDescription = null,
+            tint = textColor.copy(alpha = 0.5f),
+            modifier = Modifier.size(20.dp)
         )
     }
 }

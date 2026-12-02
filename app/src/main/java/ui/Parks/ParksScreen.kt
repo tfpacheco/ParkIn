@@ -73,6 +73,13 @@ fun ParksScreen(
     val coroutineScope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
 
+    val screenBackground = if (isDarkTheme) colors.background else LightBg
+    val cardBackground = if (isDarkTheme) colors.surface else Color.White
+    val primaryText = if (isDarkTheme) colors.onSurface else TextDark
+    val secondaryText = if (isDarkTheme) colors.onSurfaceVariant else TextGray
+    val borderColor = if (isDarkTheme) Color(0xFF353B48) else BorderColor
+    val fieldBackground = if (isDarkTheme) Color(0xFF292F3A) else FieldBackground
+
     val parksList = remember {
         listOf(
             ParkItem(
@@ -334,9 +341,21 @@ fun ParksScreen(
     }
 
     Scaffold(
-        containerColor = if (showMap) colors.background else LightBg,
+        modifier = Modifier.clip(
+            RoundedCornerShape(
+                bottomStart = 18.dp,
+                bottomEnd = 18.dp
+            )
+        ),
+        containerColor = if (showMap) colors.background else screenBackground,
         topBar = {
             TopAppBar(
+                modifier = Modifier.clip(
+                    RoundedCornerShape(
+                        bottomStart = 18.dp,
+                        bottomEnd = 18.dp
+                    )
+                ),
                 title = {
                     Text(
                         text = "Parques",
@@ -356,11 +375,6 @@ fun ParksScreen(
                             }
                         }
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Voltar",
-                            tint = Color.White
-                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -393,7 +407,7 @@ fun ParksScreen(
         bottomBar = {
             if (!showMap) {
                 Surface(
-                    color = LightBg,
+                    color = screenBackground,
                     shadowElevation = 8.dp
                 ) {
                     Button(
@@ -442,7 +456,7 @@ fun ParksScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(LightBg)
+                    .background(screenBackground)
                     .padding(innerPadding),
                 contentPadding = PaddingValues(
                     start = 24.dp,
@@ -467,6 +481,7 @@ fun ParksScreen(
                 ) { park ->
                     ParkListCard(
                         park = park,
+                        isDarkTheme = isDarkTheme,
                         onClick = {
                             selectedPark = park
                             coroutineScope.launch {
@@ -528,8 +543,6 @@ fun ParksScreen(
                     }
                 }
 
-                // Parques na horizontal, no topo do mapa.
-
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -564,11 +577,11 @@ fun ParksScreen(
                             color = if (isSelected) {
                                 ParkInBlue
                             } else {
-                                Color.White
+                                cardBackground
                             },
                             border = androidx.compose.foundation.BorderStroke(
                                 1.dp,
-                                if (isSelected) ParkInBlue else BorderColor
+                                if (isSelected) ParkInBlue else borderColor
                             ),
                             shadowElevation = 3.dp
                         ) {
@@ -584,14 +597,12 @@ fun ParksScreen(
                                 color = if (isSelected) {
                                     Color.White
                                 } else {
-                                    TextDark
+                                    primaryText
                                 }
                             )
                         }
                     }
                 }
-
-                // Cartão inferior do parque selecionado.
 
                 Column(
                     modifier = Modifier
@@ -599,10 +610,10 @@ fun ParksScreen(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 16.dp, vertical = 20.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.White)
+                        .background(cardBackground)
                         .border(
                             width = 1.dp,
-                            color = BorderColor,
+                            color = borderColor,
                             shape = RoundedCornerShape(24.dp)
                         )
                         .padding(18.dp)
@@ -614,7 +625,7 @@ fun ParksScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(FieldBackground),
+                                .background(fieldBackground),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -635,7 +646,7 @@ fun ParksScreen(
                                 fontFamily = JakartaSans,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = TextDark
+                                color = primaryText
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -652,7 +663,7 @@ fun ParksScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    HorizontalDivider(color = BorderColor)
+                    HorizontalDivider(color = borderColor)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -667,7 +678,7 @@ fun ParksScreen(
                                 text = "Morada",
                                 fontFamily = JakartaSans,
                                 fontSize = 10.sp,
-                                color = TextGray
+                                color = secondaryText
                             )
 
                             Text(
@@ -675,7 +686,7 @@ fun ParksScreen(
                                 fontFamily = JakartaSans,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = TextDark
+                                color = primaryText
                             )
                         }
 
@@ -717,20 +728,29 @@ fun ParksScreen(
 @Composable
 private fun ParkListCard(
     park: ParkItem,
+    isDarkTheme: Boolean,
     onClick: () -> Unit,
     onNavigate: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
+    val cardBackground = if (isDarkTheme) colors.surface else Color.White
+    val primaryText = if (isDarkTheme) colors.onSurface else TextDark
+    val secondaryText = if (isDarkTheme) colors.onSurfaceVariant else TextGray
+    val borderColor = if (isDarkTheme) Color(0xFF353B48) else BorderColor
+    val fieldBackground = if (isDarkTheme) Color(0xFF292F3A) else FieldBackground
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = cardBackground
         ),
         border = androidx.compose.foundation.BorderStroke(
             width = 1.dp,
-            color = BorderColor
+            color = borderColor
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 0.dp
@@ -746,7 +766,7 @@ private fun ParkListCard(
                     modifier = Modifier
                         .size(58.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(FieldBackground),
+                        .background(fieldBackground),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -767,7 +787,7 @@ private fun ParkListCard(
                         fontFamily = JakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = TextDark
+                        color = primaryText
                     )
 
                     Spacer(modifier = Modifier.height(5.dp))
@@ -778,7 +798,7 @@ private fun ParkListCard(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = null,
-                            tint = TextGray,
+                            tint = secondaryText,
                             modifier = Modifier.size(14.dp)
                         )
 
@@ -788,7 +808,7 @@ private fun ParkListCard(
                             text = park.address,
                             fontFamily = JakartaSans,
                             fontSize = 11.sp,
-                            color = TextGray,
+                            color = secondaryText,
                             maxLines = 2
                         )
                     }
@@ -797,7 +817,7 @@ private fun ParkListCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            HorizontalDivider(color = BorderColor)
+            HorizontalDivider(color = borderColor)
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -820,7 +840,7 @@ private fun ParkListCard(
                         text = park.totalSpots,
                         fontFamily = JakartaSans,
                         fontSize = 11.sp,
-                        color = TextGray
+                        color = secondaryText
                     )
                 }
 
@@ -829,7 +849,7 @@ private fun ParkListCard(
                     shape = RoundedCornerShape(13.dp),
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        BorderColor
+                        borderColor
                     ),
                     contentPadding = PaddingValues(
                         horizontal = 12.dp,
