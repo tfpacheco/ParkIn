@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +31,7 @@ import androidx.navigation.compose.rememberNavController
 
 import com.parkin.app.data.supabase
 import com.parkin.app.ui.HomeScreen
+import com.parkin.app.ui.admin.AdminScreen
 import com.parkin.app.ui.auth.LoginScreen
 import com.parkin.app.ui.auth.RegisterScreen
 import com.parkin.app.ui.auth.SplashScreen
@@ -43,8 +45,40 @@ import com.parkin.app.ui.mainPageResorces.ProfileScreen
 import com.parkin.app.ui.Parks.ParkDetailsScreen
 import com.parkin.app.ui.Parks.ParksScreen
 import com.parkin.app.ui.theme.JakartaSans
-
 import io.github.jan.supabase.auth.*
+import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+private suspend fun getUserDestination(
+    defaultDestination: String
+): String {
+    return try {
+        val user = supabase.auth.currentUserOrNull()
+            ?: return "login"
+
+        val profile = supabase
+            .from("users")
+            .select {
+                filter {
+                    eq("id", user.id)
+                }
+            }
+            .decodeSingle<JsonObject>()
+
+        val role = profile["role"]?.jsonPrimitive?.content
+
+        if (role == "admin") {
+            "admin"
+        } else {
+            defaultDestination
+        }
+
+    } catch (e: Exception) {
+        defaultDestination
+    }
+}
 
 @Composable
 fun AppNavigation(
@@ -52,6 +86,7 @@ fun AppNavigation(
     onThemeChange: (Boolean) -> Unit
 ) {
     val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
 
     var startDestination by remember {
         mutableStateOf<String?>(null)
@@ -61,10 +96,10 @@ fun AppNavigation(
         try {
             supabase.auth.awaitInitialization()
 
-            val session = supabase.auth.currentSessionOrNull()
-
-            startDestination = if (session != null) {
-                "home"
+            startDestination = if (
+                supabase.auth.currentSessionOrNull() != null
+            ) {
+                getUserDestination("home")
             } else {
                 "login"
             }
@@ -200,11 +235,15 @@ fun AppNavigation(
             composable("login") {
                 LoginScreen(
                     onNavigateToHome = {
-                        navController.navigate("cars_list") {
-                            popUpTo("login") {
-                                inclusive = true
+                        scope.launch {
+                            val destination = getUserDestination("cars_list")
+
+                            navController.navigate(destination) {
+                                popUpTo("login") {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
                             }
-                            launchSingleTop = true
                         }
                     },
                     onNavigateToRegister = {
@@ -229,6 +268,24 @@ fun AppNavigation(
                     },
                     onNavigateToRegister = {
                         navController.navigate("register")
+                    }
+                )
+            }
+
+            // PAINEL DE ADMINISTRAÇÃO
+            composable("admin") {
+                AdminScreen(
+                    onLogoutClick = {
+                        scope.launch {
+                            supabase.auth.signOut()
+
+                            navController.navigate("login") {
+                                popUpTo("admin") {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        }
                     }
                 )
             }

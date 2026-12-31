@@ -62,7 +62,6 @@ data class UserProfile(
     val role: String? = null
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(navController: NavController) {
 
@@ -82,7 +81,6 @@ fun HomeScreen(navController: NavController) {
         mutableIntStateOf(0)
     }
 
-    // Atualização do estado NFC
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -137,7 +135,7 @@ fun HomeScreen(navController: NavController) {
         }
     }
 
-    // Aviso quando o NFC está desligado
+
     if (nfcStatus == NfcStatus.DISABLED) {
         AlertDialog(
             onDismissRequest = {},
@@ -244,22 +242,6 @@ fun HomeScreen(navController: NavController) {
                     }
                 )
             }
-
-            if (userRole == "admin") {
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                ShortcutCard(
-                    title = "Painel Admin",
-                    subtitle = null,
-                    icon = Icons.Default.AdminPanelSettings,
-                    color = MaterialTheme.colorScheme.primary,
-                    onClick = {
-                        navController.navigate("admin_panel")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
         }
     }
 }
@@ -346,7 +328,7 @@ private fun NfcHomeContent(
 
         Spacer(modifier = Modifier.height(22.dp))
 
-        // Animação NFC com círculos pulsantes
+
         Box(
             modifier = Modifier.size(190.dp),
             contentAlignment = Alignment.Center
@@ -791,7 +773,7 @@ fun nfcEstado() {
             channel.subscribe()
 
         } catch (e: Exception) {
-            // A ligação Realtime não deve bloquear a Home.
+
         }
     }
 }

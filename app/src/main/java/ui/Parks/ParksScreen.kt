@@ -45,7 +45,12 @@ import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.*
 import com.parkin.app.ui.theme.JakartaSans
 import com.parkin.app.ui.theme.LightBg
+import com.parkin.app.data.supabase
+import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 private val ParkInBlue = Color(0xFF4169E1)
 private val ParkInDarkBlue = Color(0xFF1D52BA)
@@ -61,6 +66,12 @@ data class ParkItem(
     val pricePerHour: String,
     val totalSpots: String,
     val location: LatLng
+)
+
+@Serializable
+data class ActiveParkingSession(
+    @SerialName("parque_id")
+    val parkId: String
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,6 +126,45 @@ fun ParksScreen(
                 LatLng(37.741869925041, -25.663711784551868)
             )
         )
+    }
+
+    var activeSessionsByPark by remember {
+        mutableStateOf<Map<String, Int>>(emptyMap())
+    }
+
+    var occupancyLoaded by remember {
+        mutableStateOf(false)
+    }
+
+    var occupancyError by remember {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            try {
+                val sessions = supabase
+                    .from("sessoes")
+                    .select {
+                        filter {
+                            eq("estado", "ativa")
+                        }
+                    }
+                    .decodeList<ActiveParkingSession>()
+
+                activeSessionsByPark = sessions
+                    .groupingBy { it.parkId }
+                    .eachCount()
+
+                occupancyLoaded = true
+                occupancyError = false
+            } catch (_: Exception) {
+                occupancyLoaded = true
+                occupancyError = true
+            }
+
+            delay(30_000)
+        }
     }
 
     var selectedPark by remember {
@@ -482,6 +532,12 @@ fun ParksScreen(
                     ParkListCard(
                         park = park,
                         isDarkTheme = isDarkTheme,
+                        activeVehicles = if (occupancyLoaded && !occupancyError) {
+                            activeSessionsByPark[park.id] ?: 0
+                        } else {
+                            null
+                        },
+                        occupancyError = occupancyError,
                         onClick = {
                             selectedPark = park
                             coroutineScope.launch {
@@ -667,6 +723,19 @@ fun ParksScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
+                    ParkOccupancyInfo(
+                        park = selectedPark,
+                        activeVehicles = if (occupancyLoaded && !occupancyError) {
+                            activeSessionsByPark[selectedPark.id] ?: 0
+                        } else {
+                            null
+                        },
+                        loadFailed = occupancyError,
+                        isDarkTheme = isDarkTheme
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -726,9 +795,66 @@ fun ParksScreen(
 }
 
 @Composable
+private fun ParkOccupancyInfo(
+    park: ParkItem,
+    activeVehicles: Int?,
+    loadFailed: Boolean,
+    isDarkTheme: Boolean
+) {
+    val secondaryText = if (isDarkTheme) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        TextGray
+    }
+
+    if (activeVehicles == null) {
+        Text(
+            text = if (loadFailed) {
+                "Ocupação indisponível"
+            } else {
+                "A carregar ocupação..."
+            },
+            fontFamily = JakartaSans,
+            fontSize = 11.sp,
+            color = secondaryText
+        )
+        return
+    }
+
+    val capacity = park.totalSpots
+        .substringBefore(" ")
+        .toIntOrNull() ?: 0
+
+    val availableSpots = (capacity - activeVehicles).coerceAtLeast(0)
+
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+
+        Text(
+            text = "$availableSpots lugares livres",
+            fontFamily = JakartaSans,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+        Text(
+            text = "$activeVehicles veículos estacionados",
+            fontFamily = JakartaSans,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+
+    }
+}
+
+@Composable
 private fun ParkListCard(
     park: ParkItem,
     isDarkTheme: Boolean,
+    activeVehicles: Int?,
+    occupancyError: Boolean,
     onClick: () -> Unit,
     onNavigate: () -> Unit
 ) {
@@ -818,6 +944,15 @@ private fun ParkListCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             HorizontalDivider(color = borderColor)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            ParkOccupancyInfo(
+                park = park,
+                activeVehicles = activeVehicles,
+                loadFailed = occupancyError,
+                isDarkTheme = isDarkTheme
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
