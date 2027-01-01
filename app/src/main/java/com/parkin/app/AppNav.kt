@@ -44,6 +44,8 @@ import com.parkin.app.ui.mainPageResorces.PaymentScreen
 import com.parkin.app.ui.mainPageResorces.ProfileScreen
 import com.parkin.app.ui.Parks.ParkDetailsScreen
 import com.parkin.app.ui.Parks.ParksScreen
+import com.parkin.app.ui.admin.AdminParksScreen
+import com.parkin.app.ui.admin.UserGestion
 import com.parkin.app.ui.theme.JakartaSans
 import io.github.jan.supabase.auth.*
 import io.github.jan.supabase.postgrest.from
@@ -128,7 +130,7 @@ fun AppNavigation(
                     tonalElevation = 0.dp
                 ) {
 
-                    // INÍCIO
+
                     NavigationBarItem(
                         selected = currentRoute == "home",
                         onClick = {
@@ -159,7 +161,7 @@ fun AppNavigation(
                         )
                     )
 
-                    // PARQUES
+
                     NavigationBarItem(
                         selected = currentRoute == "parks",
                         onClick = {
@@ -190,7 +192,6 @@ fun AppNavigation(
                         )
                     )
 
-                    // PERFIL
                     NavigationBarItem(
                         selected = currentRoute == "profile",
                         onClick = {
@@ -231,7 +232,7 @@ fun AppNavigation(
             modifier = Modifier.padding(innerPadding)
         ) {
 
-            // LOGIN
+
             composable("login") {
                 LoginScreen(
                     onNavigateToHome = {
@@ -252,7 +253,7 @@ fun AppNavigation(
                 )
             }
 
-            // REGISTO
+
             composable("register") {
                 RegisterScreen(
                     onNavigateBack = {
@@ -272,9 +273,14 @@ fun AppNavigation(
                 )
             }
 
-            // PAINEL DE ADMINISTRAÇÃO
             composable("admin") {
                 AdminScreen(
+                    onUsersClick = {
+                        navController.navigate("admin/users")
+                    },
+                    onParksClick = {
+                        navController.navigate("admin/parks")
+                    },
                     onLogoutClick = {
                         scope.launch {
                             supabase.auth.signOut()
@@ -290,21 +296,42 @@ fun AppNavigation(
                 )
             }
 
-            // HOME
+            composable("admin/parks") {
+                AdminParksScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            composable("admin/users") {
+                UserGestion(
+                    navController = navController,
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
             composable("home") {
                 HomeScreen(
                     navController = navController
                 )
             }
 
-            // NFC
+
+            composable("home") {
+                HomeScreen(
+                    navController = navController
+                )
+            }
+
             composable("nfc") {
                 NFCScreen(
                     navController = navController
                 )
             }
 
-            // CARTÃO DIGITAL
             composable("card") {
                 CardScreen(
                     navController = navController,
@@ -318,7 +345,7 @@ fun AppNavigation(
                 )
             }
 
-            // PERFIL
+
             composable("profile") {
                 ProfileScreen(
                     navController = navController,
@@ -327,14 +354,13 @@ fun AppNavigation(
                 )
             }
 
-            // PAGAMENTOS
             composable("payment") {
                 PaymentScreen(
                     navController = navController
                 )
             }
 
-            // PARQUES
+
             composable("parks") {
                 ParksScreen(
                     navController = navController,
@@ -342,7 +368,7 @@ fun AppNavigation(
                 )
             }
 
-            // DETALHES DO PARQUE
+
             composable("park/{parkId}") { backStackEntry ->
 
                 val parkId =
@@ -354,21 +380,21 @@ fun AppNavigation(
                 )
             }
 
-            // LISTA DE VEÍCULOS
+
             composable("cars_list") {
                 CarsListScreen(
                     navController = navController
                 )
             }
 
-            // ADICIONAR VEÍCULO
+
             composable("add_vehicle") {
                 AddVehicleScreen(
                     navController = navController
                 )
             }
 
-            // NOTIFICAÇÕES
+
             composable("notifications") {
                 NotificationsScreen(
                     navController = navController
